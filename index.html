@@ -369,6 +369,22 @@ body.unattended .panel{background:var(--blue6)}
 
 .view-card img{width:100%;max-height:55vh;object-fit:contain;border-radius:12px;border:1px solid var(--gray4);margin-bottom:6px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 .view-card a.big{text-decoration:none;box-sizing:border-box}
+
+/* ---- v10: full-screen attract screen (unattended, nobody using the booth) ---- */
+body.unattended.kiosk-idle .steps, body.unattended.kiosk-idle .stage{display:none}
+body.unattended.kiosk-idle main{grid-template-columns:1fr}
+body.unattended.kiosk-idle .panel{border:0;background:var(--blue);display:flex;align-items:center;justify-content:center;padding:4vh 5vw}
+body.unattended.kiosk-idle .kiosk{width:100%}
+.kidle{display:flex;align-items:center;justify-content:center;gap:5vw;width:100%;max-width:1500px}
+.kidle-qr .kq{width:min(62vh,42vw);height:min(62vh,42vw);padding:min(2.4vh,22px);border:0;border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.kidle-text{text-align:left;color:#fff;max-width:640px}
+.kidle-text h2{font-size:min(6.2vh,64px);line-height:1.08;margin:0 0 3vh;color:#fff}
+.kidle-text .ksteps{margin:0}
+.kidle-text .ksteps li{color:#fff;font-size:min(3.3vh,30px);padding:1.3vh 0;gap:18px}
+.kidle-text .ksteps li::before{width:min(5.2vh,50px);height:min(5.2vh,50px);background:#fff;color:var(--blue1);font-size:min(2.8vh,26px)}
+.kidle-text .kfoot{color:#DAEDFB;font-size:min(2.6vh,24px);margin-top:2.6vh;line-height:1.4}
+@media (max-aspect-ratio:1/1){ .kidle{flex-direction:column;gap:4vh} .kidle-qr .kq{width:min(48vh,80vw);height:min(48vh,80vw)} .kidle-text{text-align:center} .kidle-text .ksteps{display:inline-block;text-align:left} }
+body.unattended.kiosk-idle{grid-template-rows:auto 1fr;background:var(--blue)}
 </style>
 </head>
 <body>
@@ -690,10 +706,10 @@ body.unattended .panel{background:var(--blue6)}
     </div>
 
     <div class="set-sec">
-      <h3>Relay server for phones (recommended)</h3>
-      <p>Some venue Wi-Fi networks and phone carriers block the free connection the phone link uses, so a guest's phone can't reach this laptop. A relay server fixes that. Create a free account at <b>metered.ca</b> (Open Relay, 20 GB/month), open <b>TURN Server → Credentials</b>, and paste the username and password here. <b>Re-download the QR code after saving</b>, because the relay details travel in the QR link.</p>
+      <h3>Relay server for phones</h3>
+      <p>MGO's Metered relay is <b>built in</b>, so phones can connect from any network and nothing needs to be entered here. Only fill these in to use a different relay account (then re-download the QR code).</p>
       <div class="set-grid">
-        <div><label class="lbl">Relay username</label><input class="field small" id="setTurnUser" autocomplete="off"></div>
+        <div><label class="lbl">Relay username</label><input class="field small" id="setTurnUser" autocomplete="off" placeholder="Built in"></div>
         <div><label class="lbl">Relay password</label><input class="field small" type="password" id="setTurnPass" autocomplete="off"></div>
       </div>
       <label class="lbl">Relay server address</label><input class="field small" id="setTurnHost" autocomplete="off" placeholder="standard.relay.metered.ca">
@@ -1481,27 +1497,33 @@ function setDot(id, cls){ const d=$('#'+id); if (d) d.className='dot '+(cls||'')
 let kioskKey = '';
 function renderKiosk(){
   const lineN = queue.length, active = REMOTE_CONNECTED() || st.screen!=='camera' || st.counting;
-  const state = pending ? 'calling' : active ? 'active' : 'idle';
+  const state = pending ? 'calling' : active ? 'active' : lineN ? 'calling' : 'idle';
+  document.body.classList.toggle('kiosk-idle', state==='idle');
   const key = [state, st.ticket, lineN, pending ? pending.entry.ticket : 0, !!loc.kioskQR, (loc.peer && loc.peer.open) ? 1 : 0].join('|');
   if (key === kioskKey) return; kioskKey = key;
-  const qr = (size) => loc.kioskQR ? `<div class="kq" style="width:${size}px;height:${size}px"><img src="${loc.kioskQR}" alt="QR code to start"></div>`
+  const qr = (size) => loc.kioskQR ? `<div class="kq" ${size ? `style="width:${size}px;height:${size}px"` : ''}><img src="${loc.kioskQR}" alt="QR code to start"></div>`
                                     : `<div class="note warn">The phone link is starting. If this message stays, staff should check Settings.</div>`;
   const line = lineN ? `<div class="kline">${lineN} ${lineN===1?'person':'people'} waiting in line</div>` : '';
   let h = '';
   if (state==='idle'){
-    h = `<h2 class="khead">Get your free headshot!</h2>${qr(250)}
-      <ol class="ksteps">
-        <li><span>Scan this code with your phone's camera</span></li>
-        <li><span>Accept the privacy notice</span></li>
-        <li><span>Tap <b>Take My Photo</b> on your phone, then look at this camera and smile</span></li>
-      </ol>
-      <p class="kfoot">Your photo appears on this screen and on your phone. Pick a background, add fun props, then save it to your phone.</p>`;
-  } else if (state==='calling'){
+    h = `<div class="kidle">
+        <div class="kidle-qr">${qr(0)}</div>
+        <div class="kidle-text">
+          <h2>Get your free headshot!</h2>
+          <ol class="ksteps">
+            <li><span>Scan this code with your phone's camera</span></li>
+            <li><span>Accept the privacy notice</span></li>
+            <li><span>Tap <b>Take My Photo</b> on your phone, then look at the camera and smile</span></li>
+          </ol>
+          <p class="kfoot">Then pick a background, add fun props and Aiden, and save the photo to your phone. It's free!</p>
+        </div>
+      </div>`;
+  } else if (state==='calling' && pending){
     h = `<div class="know"><span>Calling</span><b>#${pending.entry.ticket}</b></div>
       <p class="kfoot">Ticket #${pending.entry.ticket}: it's your turn! Tap <b>Start my photo</b> on your phone.</p>${line}
       <h3 class="ksub">Want a photo? Scan to join the line</h3>${qr(170)}`;
   } else {
-    h = `<div class="know"><span>Now serving</span><b>${st.ticket ? '#'+st.ticket : 'a guest'}</b></div>
+    h = `<div class="know"><span>${st.ticket ? 'Now serving' : 'Getting ready'}</span><b>${st.ticket ? '#'+st.ticket : 'a guest'}</b></div>
       <p class="kfoot">Follow along on your phone. Every change shows up here on the big screen.</p>${line}
       <h3 class="ksub">Want a photo? Scan to join the line</h3>${qr(170)}`;
   }
@@ -1509,6 +1531,7 @@ function renderKiosk(){
 }
 function applyMode(){
   document.body.classList.toggle('unattended', !REMOTE && !!S.unattended);
+  if (!S.unattended) document.body.classList.remove('kiosk-idle');
   kioskKey = ''; qbKey = ''; render();
 }
 // In unattended mode the laptop ignores taps and keys, except staff controls (settings gear, PIN, folder permission)
@@ -2123,8 +2146,14 @@ let qrURL = '';
    some carriers block. An optional relay account (e.g. Metered Open Relay, free 20 GB/month) adds TURN over
    ports 80/443 (TCP/TLS), which gets through almost any network. Phones receive it via the QR link. */
 const HASHP = new URLSearchParams(location.hash.slice(1));
+// Built-in relay (Metered Open Relay). Used by the laptop and by every phone, so it never has to be re-entered.
+// It only grants relay bandwidth (no access to photos or settings). To change it, edit these three values.
+const DEFAULT_RELAY = {h:'standard.relay.metered.ca', u:'1aa6e15274e81e39359aec7d', c:'7r62XsfU9VeXQQ0G'};
 function relayFromLink(){ try{ const t = HASHP.get('t'); return t ? JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/'))) : null; }catch(e){ return null; } }
-function relayCfg(){ return REMOTE ? relayFromLink() : (S.turnUser && S.turnPass ? {h:S.turnHost||'standard.relay.metered.ca', u:S.turnUser, c:S.turnPass} : null); }
+function relayCfg(){
+  if (REMOTE) return relayFromLink() || DEFAULT_RELAY;
+  return S.turnUser && S.turnPass ? {h:S.turnHost||DEFAULT_RELAY.h, u:S.turnUser, c:S.turnPass} : DEFAULT_RELAY;
+}
 function iceServers(){
   const list = [{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun.cloudflare.com:3478'},
                 {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'], username:'peerjs', credential:'peerjsp'}];
@@ -2153,7 +2182,8 @@ function contactEmail(){
 function applyContact(){ $$('.contact-email').forEach(e => e.textContent = contactEmail()); }
 function remoteLink(){
   if (!S.publicUrl) return '';
-  const r = relayCfg(), t = r ? '&t=' + btoa(JSON.stringify(r)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : '';
+  const r = relayCfg(), custom = r && JSON.stringify(r) !== JSON.stringify(DEFAULT_RELAY);
+  const t = custom ? '&t=' + btoa(JSON.stringify(r)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : '';
   return S.publicUrl.split('#')[0] + '#remote=' + encodeURIComponent(S.code) + t + '&c=' + b64u(contactEmail());
 }
 function makeQR(text, cell){ const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createDataURL(cell, 4); }
@@ -2519,7 +2549,7 @@ function openSettings(){
   $('#setPublicUrl').value = S.publicUrl; $('#setCode').value = S.code;
   $('#setUnattended').checked = !!S.unattended; $('#setContact').value = S.contact||'';
   $('#setTurnUser').value = S.turnUser||''; $('#setTurnHost').value = S.turnHost||''; $('#setTurnPass').value = '';
-  $('#setTurnPass').placeholder = S.turnPass ? 'Saved (leave blank to keep)' : '';
+  $('#setTurnPass').placeholder = S.turnPass ? 'Saved (leave blank to keep)' : 'Built in';
   $('#linkLog').textContent = (loc.linkLog||[]).join('\n') || 'No activity yet.';
   const canPick = !!window.showDirectoryPicker;
   $('#safariFolder').classList.toggle('hidden', canPick); $('#folderRow').classList.toggle('hidden', !canPick);
@@ -2623,6 +2653,7 @@ setInterval(() => {
   if (REMOTE) return;
   if (loc.walkConsent && !REMOTE_CONNECTED() && st.screen==='camera' && !st.counting && Date.now()-lastActivity > 2*60*1000) loc.walkConsent = false;
   if (!$('#consentModal').classList.contains('hidden') && !gateNeeded()) $('#consentModal').classList.add('hidden');
+  if (S.unattended) render();
   showGate();
   const busyGuest = st.screen!=='camera' || st.save.stage!=='closed';
   const limit = (queue.length || pending) ? 90*1000 : IDLE_RESET_MS;
