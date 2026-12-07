@@ -343,6 +343,7 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
 .consent-check{align-items:flex-start;background:var(--blue6);border:2px solid var(--blue4);border-radius:14px;padding:14px;font-size:16px;line-height:1.4;margin-top:0}
 .consent-check input{flex:none;width:26px;height:26px;margin-top:1px}
 @media (max-width:860px){ .card.consent > *:not(.consent-head){margin-left:18px;margin-right:18px} .consent-list li{font-size:15px} }
+#consentModal .card{max-height:calc(100% - 24px)}
 </style>
 </head>
 <body>
@@ -603,7 +604,7 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
       <li><b>Sharing is up to you.</b> Your photo is only posted to social media if you choose to share it yourself.</li>
       <li><b>Changed your mind?</b> Ask a staff member at the booth and we'll delete your photo.</li>
     </ul>
-    <label class="check consent-check"><input type="checkbox" id="consentChk"> <span>I've read this notice and agree to how my photo is handled. Everyone in my photo agrees too, and anyone under 18 has a parent's or guardian's permission.</span></label>
+    <label class="check consent-check"><input type="checkbox" id="consentChk"> <span>I've read this notice and agree to how my photo is handled. Everyone in my photo agrees too.</span></label>
     <div class="stack">
       <button class="big btn-primary" id="consentYes" disabled>I agree, continue</button>
       <button class="big btn-ghost" id="consentNo" style="font-size:18px;padding:14px">No thanks</button>
@@ -1477,18 +1478,29 @@ function renderBgGrid(){
 const CONSENT_VERSION = 'v1-2026-12';
 function askConsent(onYes, onNo){
   const m = $('#consentModal'), chk = $('#consentChk'), yes = $('#consentYes');
+  if (REMOTE) m.style.top = '0px';
   $('#consentLogo').src = LOGO_SRC;
   chk.checked = false; yes.disabled = true; m.classList.remove('hidden'); m.querySelector('.card').scrollTop = 0;
   chk.onchange = () => { yes.disabled = !chk.checked; };
   yes.onclick = () => { if (!chk.checked) return; m.classList.add('hidden'); onYes && onYes(); };
   $('#consentNo').onclick = () => { m.classList.add('hidden'); onNo && onNo(); };
 }
+// Laptop "welcome gate": when the station is free for a walk-up guest, the notice is shown right away,
+// so Take My Photo starts the countdown immediately. Phone guests accept on their phone instead.
+function gateNeeded(){
+  return !REMOTE && loc.stream && !loc.walkConsent && !REMOTE_CONNECTED() && !pending && st.screen==='camera' && !st.counting
+    && $('#setModal').classList.contains('hidden') && $('#pinModal').classList.contains('hidden');
+}
+let gateHold = 0;
+function showGate(){
+  if (!gateNeeded() || Date.now() < gateHold || !$('#consentModal').classList.contains('hidden')) return;
+  $('#consentModal').style.top = $('header').offsetHeight + 'px';     // keep the staff settings button reachable
+  askConsent(() => { loc.walkConsent = true; lastActivity = Date.now(); },
+             () => { gateHold = Date.now() + 5000; toast('No problem. No photo was taken.'); });
+}
 function startShoot(){
   // Walk-up guests on the laptop agree first; phone guests already agreed before joining the line
-  if (!REMOTE && !REMOTE_CONNECTED() && !loc.walkConsent){
-    askConsent(() => { loc.walkConsent = true; lastActivity = Date.now(); act('shoot'); });
-    return;
-  }
+  if (!REMOTE && !REMOTE_CONNECTED() && !loc.walkConsent){ showGate(); return; }
   act('shoot');
 }
 
@@ -1514,7 +1526,6 @@ async function shoot(){
   if (st.counting || st.screen!=='camera') return;
   if (!loc.stream){ await startCamera(); if (!loc.stream) return; }
   st.counting = true;
-  if (REMOTE_CONNECTED()) await sleep(700);           // give a phone user a moment to look up
   for (let i=st.timer; i>0; i--){ st.count = i; sync(); beep(i===1?990:740); await sleep(1000); }
   st.count = 0; sync(); beep(1320,.25);
   const f=$('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
@@ -2414,10 +2425,13 @@ const IDLE_RESET_MS = 3*60*1000;
 ['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, () => { lastActivity = Date.now(); }, true));
 setInterval(() => {
   if (REMOTE) return;
+  if (loc.walkConsent && !REMOTE_CONNECTED() && st.screen==='camera' && !st.counting && Date.now()-lastActivity > 2*60*1000) loc.walkConsent = false;
+  if (!$('#consentModal').classList.contains('hidden') && !gateNeeded()) $('#consentModal').classList.add('hidden');
+  showGate();
   const busyGuest = st.screen!=='camera' || st.save.stage!=='closed';
   const limit = (queue.length || pending) ? 90*1000 : IDLE_RESET_MS;
   if (busyGuest && st.save.stage!=='done' && !st.aiBusy && Date.now()-lastActivity > limit) nextGuest();
-}, 5000);
+}, 1000);
 
 /* ============ Boot ============ */
 (async function boot(){
