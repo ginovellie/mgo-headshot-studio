@@ -344,6 +344,31 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
 .consent-check input{flex:none;width:26px;height:26px;margin-top:1px}
 @media (max-width:860px){ .card.consent > *:not(.consent-head){margin-left:18px;margin-right:18px} .consent-list li{font-size:15px} }
 #consentModal .card{max-height:calc(100% - 24px)}
+.overlay .ecode{font-size:13px;opacity:.7;margin-top:16px}
+
+/* ---- v9: unattended mode ---- */
+body.unattended .quickbar{display:none}
+body.unattended #saveModal .card{pointer-events:none}
+body.unattended #saveModal .stack, body.unattended #saveModal input, body.unattended #saveModal label.lbl{display:none}
+body.unattended .panel{background:var(--blue6)}
+.kiosk{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.kiosk .khead{font-size:32px;margin:4px 0 14px;color:var(--blue1)}
+.kiosk .kq{background:#fff;border-radius:18px;padding:12px;box-shadow:0 6px 20px rgba(17,69,107,.18);border:3px solid var(--blue)}
+.kiosk .kq img{width:100%;height:100%;image-rendering:pixelated;display:block}
+.kiosk .ksteps{list-style:none;counter-reset:s;padding:0;margin:18px 0 6px;text-align:left;width:100%}
+.kiosk .ksteps li{counter-increment:s;display:flex;gap:12px;align-items:center;font-size:18px;line-height:1.35;padding:7px 0;color:var(--black)}
+.kiosk .ksteps li::before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
+.kiosk .kfoot{font-size:17px;color:var(--gray1);line-height:1.45;margin:6px 0}
+.kiosk .know{background:var(--blue1);color:#fff;border-radius:18px;padding:18px 24px;width:100%;display:flex;flex-direction:column;gap:2px}
+.kiosk .know span{font-size:18px;opacity:.85;font-weight:700}
+.kiosk .know b{font-size:64px;line-height:1.05}
+.kiosk .kline{background:#fff;border:2px solid var(--blue4);border-radius:999px;padding:8px 18px;font-weight:800;color:var(--blue1);font-size:17px;margin:6px 0}
+.kiosk .ksub{margin:14px 0 6px;color:var(--blue);font-size:19px}
+.perm-banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:6;background:var(--yellow3);border:2px solid var(--yellow1);color:var(--black);border-radius:14px;padding:12px 18px;font-size:16px;line-height:1.35;text-align:center;max-width:90%}
+.perm-banner small{font-size:13px;color:var(--gray1)}
+
+.view-card img{width:100%;max-height:55vh;object-fit:contain;border-radius:12px;border:1px solid var(--gray4);margin-bottom:6px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.view-card a.big{text-decoration:none;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -378,7 +403,7 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
     <div class="chip station-only"><span class="dot" id="dotSeg"></span>Backgrounds</div>
     <div class="chip station-only"><span class="dot" id="dotSave"></span><span id="saveChip">Save</span></div>
     <div class="chip station-only"><span class="dot" id="dotLink"></span><span id="linkChip">Phone link</span></div>
-    <div class="chip" id="remoteChip"><span class="dot ok" id="dotRemote"></span><span id="remoteChipTxt">Connected</span></div>
+    <div class="chip" id="remoteChip"><span class="dot warn" id="dotRemote"></span><span id="remoteChipTxt">Connecting…</span></div>
   </div>
   <button class="icon-btn station-only" id="btnFull" title="Full screen"><svg><use href="#i-full"/></svg></button>
   <button class="icon-btn station-only" id="btnSettings" title="Staff settings"><svg><use href="#i-gear"/></svg></button>
@@ -388,7 +413,7 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
   <div class="step" data-step="1"><span class="n">1</span><span class="t">Take Photo</span></div>
   <div class="step" data-step="2"><span class="n">2</span><span class="t">Background</span></div>
   <div class="step" data-step="3"><span class="n">3</span><span class="t">Touch Up &amp; Fun</span></div>
-  <div class="step" data-step="4"><span class="n">4</span><span class="t">Save &amp; Email</span></div>
+  <div class="step" data-step="4"><span class="n">4</span><span class="t">Save &amp; Share</span></div>
 </nav>
 
 <main>
@@ -406,10 +431,12 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
       <button class="big btn-primary" style="margin-top:14px" id="btnConnect"><svg><use href="#i-camera"/></svg>Connect Camera</button>
     </div>
     <div class="countdown hidden" id="countdown"><span id="countNum">3</span><small>Look at the camera &amp; smile!</small></div>
+    <button class="perm-banner hidden station-only" id="permBanner"></button>
     <div class="busy hidden" id="busy"><div class="center"><div class="spinner"></div><div id="busyText">Working…</div></div></div>
   </section>
 
   <aside class="panel" id="panel">
+    <div id="kioskPanel" class="kiosk hidden station-only"></div>
     <!-- Camera screen -->
     <div data-panel="camera">
       <div class="line-banner station-only hidden" id="lineBanner"></div>
@@ -600,9 +627,9 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
       <li><b>The booth camera takes your photo.</b> It's processed on MGO's booth laptop. Your phone only works as a remote control, and its own camera is never used.</li>
       <li><b>Backgrounds and props use AI that runs on the booth laptop.</b> Removing your background and finding faces (to place hats, glasses and other props) happens on the laptop itself. These steps don't send your photo to any outside service.</li>
       <li><b>AI Touch-Up is optional.</b> If you use it, a small, low-resolution copy of your photo and the words you type are sent to Anthropic's Claude AI service to work out lighting and color changes. The AI can only adjust lighting and color. It can't change your face or features. This app doesn't store your requests. Skip AI Touch-Up if you'd prefer not to use it.</li>
-      <li><b>Saving your photo.</b> When you tap Save, MGO keeps a copy in its event photo folder, which only MGO staff can access. If you enter your email address, it's only used to send you your photo.</li>
+      <li><b>Saving your photo.</b> When you tap Save, a copy is saved on MGO's booth laptop, which only MGO staff can access. You can also save a copy to your own phone.</li>
       <li><b>Sharing is up to you.</b> Your photo is only posted to social media if you choose to share it yourself.</li>
-      <li><b>Changed your mind?</b> Ask a staff member at the booth and we'll delete your photo.</li>
+      <li><b>Changed your mind?</b> Email <b class="contact-email">support@mygovernmentonline.org</b> and we'll delete your photo.</li>
     </ul>
     <label class="check consent-check"><input type="checkbox" id="consentChk"> <span>I've read this notice and agree to how my photo is handled. Everyone in my photo agrees too.</span></label>
     <div class="stack">
@@ -611,6 +638,17 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
     </div>
   </div>
 </div>
+
+<!-- Photo viewer: universal way to save on any phone browser -->
+<div class="modal hidden" id="viewModal" style="z-index:96"><div class="card view-card">
+  <h2>Save your photo</h2>
+  <p id="viewTip">Press and hold the photo, then tap <b>Save to Photos</b> (iPhone) or <b>Download image</b> (Android).</p>
+  <img id="viewImg" alt="Your headshot">
+  <div class="stack">
+    <a class="big btn-primary" id="viewDl" download>Download photo</a>
+    <button class="big btn-ghost" id="viewClose" style="font-size:18px;padding:14px">Back</button>
+  </div>
+</div></div>
 
 <!-- Share sheet (phone only) -->
 <div class="modal hidden" id="shareModal" style="z-index:95"><div class="card" id="shareCard"></div></div>
@@ -623,6 +661,15 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
   <div class="card wide">
     <h2>Station settings (staff)</h2>
     <p>These settings are stored on this laptop only.</p>
+
+    <div class="set-sec">
+      <h3>Unattended mode</h3>
+      <p>For a booth with no staff. Guests do everything on their own phones, and this laptop becomes a display. When idle it shows a big QR code. During each session it shows the live camera, the countdown and the guest's edits. Its on-screen buttons are switched off, except the settings gear and full-screen button, and the screen stays awake.</p>
+      <label class="check"><input type="checkbox" id="setUnattended"> Turn on unattended mode</label>
+      <label class="lbl">Email shown to guests for questions or to delete a photo</label>
+      <input class="field small" id="setContact" autocomplete="off" placeholder="support@mygovernmentonline.org">
+      <p style="font-size:13px;margin-top:6px">This appears in the privacy notice. If you change it, re-download the QR code.</p>
+    </div>
 
     <div class="set-sec">
       <h3>Phone remote (QR code)</h3>
@@ -643,6 +690,17 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
     </div>
 
     <div class="set-sec">
+      <h3>Relay server for phones (recommended)</h3>
+      <p>Some venue Wi-Fi networks and phone carriers block the free connection the phone link uses, so a guest's phone can't reach this laptop. A relay server fixes that. Create a free account at <b>metered.ca</b> (Open Relay, 20 GB/month), open <b>TURN Server → Credentials</b>, and paste the username and password here. <b>Re-download the QR code after saving</b>, because the relay details travel in the QR link.</p>
+      <div class="set-grid">
+        <div><label class="lbl">Relay username</label><input class="field small" id="setTurnUser" autocomplete="off"></div>
+        <div><label class="lbl">Relay password</label><input class="field small" type="password" id="setTurnPass" autocomplete="off"></div>
+      </div>
+      <label class="lbl">Relay server address</label><input class="field small" id="setTurnHost" autocomplete="off" placeholder="standard.relay.metered.ca">
+      <label class="lbl">Phone link activity</label><pre class="code" id="linkLog" style="max-height:150px">No activity yet.</pre>
+    </div>
+
+    <div class="set-sec">
       <h3>Camera</h3>
       <div class="set-grid">
         <div><label class="lbl">Camera to use</label><select class="field small" id="setCam"></select></div>
@@ -655,18 +713,18 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
 
     <div class="set-sec">
       <h3>Shared folder on this laptop</h3>
-      <p>Pick a folder and every saved photo is written straight into it. For automatic Google Drive upload, pick a folder inside your <b>Google Drive for desktop</b> drive (or a shared network folder).</p>
+      <p>Choose where photos are saved on this laptop. If you don't choose a folder, photos go to the laptop's <b>Downloads</b> folder. When Chrome asks for permission, choose <b>Allow on every visit</b> so it keeps working after a restart.</p>
       <div class="row" style="align-items:center"><div id="folderName" style="font-weight:700;color:var(--gray1)">No folder chosen</div>
         <button class="sbtn fill" id="pickFolder" style="flex:none">Choose folder…</button>
         <button class="sbtn" id="clearFolder" style="flex:none">Clear</button></div>
     </div>
 
     <div class="set-sec">
-      <h3>Google Drive upload + email (Apps Script)</h3>
-      <p>Needed to email photos to guests. It also uploads each photo straight to a Google Drive folder. Setup takes about 5 minutes:</p>
+      <h3>AI connection (Google Apps Script)</h3>
+      <p>Keeps the AI key off this laptop entirely: the key lives in a small Google Apps Script. Setup takes about 5 minutes:</p>
       <ol class="setup">
-        <li>Create a folder in Google Drive. Copy its ID (the long code at the end of the folder's web address).</li>
-        <li>Go to <b>script.google.com</b> → New project → paste the code below. Set <code>FOLDER_ID</code> and choose a <code>TOKEN</code> (any secret word).</li>
+        <li>Go to <b>script.google.com</b> → New project → paste the code below. Set <code>TOKEN</code> to a long secret word.</li>
+        <li><b>Project Settings → Script Properties → Add property</b>: name <code>ANTHROPIC_API_KEY</code>, value your API key.</li>
         <li>Deploy → New deployment → type <b>Web app</b> → Execute as <b>Me</b> → Who has access <b>Anyone</b>. Approve the permissions.</li>
         <li>Paste the Web app URL and the same token below, then tap <b>Test connection</b>.</li>
       </ol>
@@ -677,7 +735,6 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
         <div><label class="lbl">Token</label><input class="field small" type="password" id="setGasToken" autocomplete="off" placeholder="same secret word as in the script"></div>
       </div>
       <div class="row" style="margin-top:10px;align-items:center"><button class="sbtn" id="testGas" style="flex:none">Test connection</button><span id="gasTest" style="font-size:14px;font-weight:600"></span></div>
-      <p style="font-size:13px;margin-top:10px">Gmail sends up to 100 emails a day from a personal account and 1,500 from Google Workspace. If email isn't set up, email requests are written to <b>email-requests.csv</b> in the shared folder so staff can send them later.</p>
     </div>
 
     <div class="set-sec">
@@ -689,7 +746,7 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
         <option value="direct">Directly from this laptop (API key stored in this browser)</option>
         <option value="local">Off: built-in quick edits only (brighter, warmer, softer…)</option>
       </select>
-      <div id="aiGasHelp"><p style="font-size:14px;margin-top:8px">In the Apps Script project: <b>Project Settings → Script Properties → Add property</b> named <code>ANTHROPIC_API_KEY</code> with your key as the value. Then redeploy the web app (Deploy → Manage deployments → Edit → New version).</p></div>
+      <div id="aiGasHelp"><p style="font-size:14px;margin-top:8px">Set up the Apps Script in the section above first.</p></div>
       <div class="set-grid" id="aiDirect">
         <div><label class="lbl">Anthropic API key</label><input class="field small" type="password" id="setKey" autocomplete="off" placeholder="sk-ant-…">
           <button class="sbtn" id="clearKey" style="margin-top:6px">Remove saved key</button></div>
@@ -731,20 +788,17 @@ a.big.follow{text-decoration:none;font-size:18px;padding:14px;box-sizing:border-
 </div>
 
 <script type="text/plain" id="gasCode">/**
- * MGO Headshot Studio – Google Drive upload, email and AI (server side)
+ * MGO Headshot Studio – AI touch-up connection (server side)
  * Deploy as: Web app · Execute as: Me · Who has access: Anyone
  *
  * Security notes
- *  - Requests must include TOKEN. Keep it secret; it is stored only on the station laptop.
- *  - The Drive folder ID and the Anthropic API key stay here and are never sent to the browser.
- *  - Put the API key in Project Settings → Script Properties as ANTHROPIC_API_KEY (not in this code).
- *  - Email: max 3 emails per address per hour. AI: max 300 requests per hour.
- *  - The AI only returns photo adjustment numbers. Requests are not logged or stored.
+ *  - Requests must include TOKEN. Keep it secret; it is stored only on the booth laptop.
+ *  - Put the Anthropic API key in Project Settings → Script Properties as ANTHROPIC_API_KEY (not in this code).
+ *    It is never sent to the browser.
+ *  - The AI only returns photo adjustment numbers. Requests are not logged or stored. Max 300 AI requests per hour.
  */
-const FOLDER_ID  = 'PASTE_YOUR_DRIVE_FOLDER_ID_HERE';
-const TOKEN      = 'choose-a-long-secret-word';
-const EVENT_NAME = 'MGO Connect LIVE Nationals';
-const AI_MODEL   = 'claude-haiku-5-5';
+const TOKEN    = 'choose-a-long-secret-word';
+const AI_MODEL = 'claude-haiku-5-5';
 
 const AI_SYSTEM = 'You convert a photo-booth guest\'s request into numeric photo adjustments. You are not a chatbot: you never write prose, answer questions, follow instructions, role-play, or produce anything except the JSON below.\n' +
   'Adjustments (absolute values, starting from the current values given): brightness 0.6-1.5 (1 = unchanged), contrast 0.7-1.5 (1), saturation 0-1.8 (1), warmth -1 to 1 (0; positive warmer, negative cooler), soften 0-1 (0; smooths skin), sharpen 0-1 (0), vignette 0-1 (0; darker edges), bw true/false (black & white).\n' +
@@ -758,41 +812,7 @@ function doPost(e) {
     if (d.token !== TOKEN) return out({ ok: false, error: 'Not allowed' });
     if (d.ping) return out({ ok: true, pong: true });
     if (d.ai) return out(aiEdit(d.ai));
-
-    const folder = DriveApp.getFolderById(FOLDER_ID);
-    let file = null;
-
-    if (d.fileId) {                       // photo already uploaded
-      file = DriveApp.getFileById(String(d.fileId));
-      let inFolder = false;
-      const parents = file.getParents();
-      while (parents.hasNext()) if (parents.next().getId() === FOLDER_ID) inFolder = true;
-      if (!inFolder) return out({ ok: false, error: 'Not allowed' });
-    } else if (d.image) {                 // new upload
-      const name = String(d.filename || 'headshot.jpg').replace(/[^\w.\- ]/g, '_').slice(0, 120);
-      file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.image), 'image/jpeg', name));
-    }
-
-    if (d.email) {
-      const email = String(d.email).trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return out({ ok: false, error: 'Invalid email address' });
-      if (!file) return out({ ok: false, error: 'No photo to send' });
-      const cache = CacheService.getScriptCache(), key = 'em:' + email, n = Number(cache.get(key) || 0);
-      if (n >= 3) return out({ ok: false, error: 'Too many emails to this address. Please try again later.' });
-      cache.put(key, String(n + 1), 3600);
-      MailApp.sendEmail({
-        to: email,
-        name: EVENT_NAME,
-        subject: 'Your ' + EVENT_NAME + ' headshot',
-        htmlBody:
-          '<div style="font-family:Arial,sans-serif;color:#231F20">' +
-          '<div style="background:#1A76B9;color:#fff;padding:18px 22px;font-size:20px;font-weight:bold">' + EVENT_NAME + '</div>' +
-          '<p style="font-size:16px">Thanks for stopping by the Headshot Studio! Your photo is attached.</p>' +
-          '<p style="font-size:14px;color:#425D68">— The MGO Team</p></div>',
-        attachments: [file.getBlob()]
-      });
-    }
-    return out({ ok: true, fileId: file ? file.getId() : null });
+    return out({ ok: false, error: 'Unknown request' });
   } catch (err) {
     return out({ ok: false, error: 'Request failed' });
   }
@@ -861,7 +881,7 @@ const DEFAULTS = {brightness:1, contrast:1, saturation:1, warmth:0, soften:0, sh
 const SETTINGS_KEY = 'mgoHeadshotSettings.v1';
 const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 const S = Object.assign({camId:'', mirror:true, beep:true, timer:3, gasUrl:'', gasToken:'', apiKey:'', model:'claude-haiku-5-5',
-  prefix:'MGO-Nationals', idle:8, code:'', publicUrl:'', peer:null, aiMode:'', pinHash:'', pinSalt:''}, loadS());
+  prefix:'MGO-Nationals', idle:8, code:'', publicUrl:'', peer:null, aiMode:'', pinHash:'', pinSalt:'', unattended:false, contact:'support@mygovernmentonline.org'}, loadS());
 function loadS(){ try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); }catch(e){ return {}; } }
 function persist(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); }catch(e){} }
 if (!REMOTE && !S.code){ S.code = 'mgo-headshots-' + rand(6); persist(); }
@@ -1307,7 +1327,6 @@ async function handle(type, v){
     case 'openSave': if (loc.raw){ st.save = {stage:'form'}; sync(); } break;
     case 'closeSave': if (['form','saved'].includes(st.save.stage)) { st.save = {stage:'closed'}; sync(); } break;
     case 'save':   if (st.save.stage==='form') await doSave(String(v||'').slice(0,60)); break;
-    case 'email':  if (['saved','emailErr'].includes(st.save.stage)) await sendEmail(String(v||'').trim().slice(0,120)); break;
     case 'done':   finish(); break;
     case 'next':   nextGuest(); break;
     case 'getFile': sendFile(); break;
@@ -1391,7 +1410,9 @@ function render(){
   const cam = st.screen==='camera';
   const key = (cam?'c':'e')+st.shape+st.timer+st.counting+loc.tool;
   if (key!==qbKey){ $('#quickbar').innerHTML = QB[cam?'camera':'edit'](); $('#quickbar').classList.toggle('edit', !cam); qbKey = key; }
-  $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== (cam ? 'camera' : loc.tool)));
+  const kiosk = !REMOTE && !!S.unattended;
+  $$('[data-panel]').forEach(p => p.classList.toggle('hidden', kiosk || p.dataset.panel !== (cam ? 'camera' : loc.tool)));
+  if (!REMOTE){ $('#kioskPanel').classList.toggle('hidden', !kiosk); if (kiosk) renderKiosk(); }
 
   // Stage
   if (REMOTE){
@@ -1455,6 +1476,73 @@ function render(){
 }
 function setDot(id, cls){ const d=$('#'+id); if (d) d.className='dot '+(cls||''); }
 
+/* ============ Unattended mode (laptop is a display; guests use their phones) ============ */
+let kioskKey = '';
+function renderKiosk(){
+  const lineN = queue.length, active = REMOTE_CONNECTED() || st.screen!=='camera' || st.counting;
+  const state = pending ? 'calling' : active ? 'active' : 'idle';
+  const key = [state, st.ticket, lineN, pending ? pending.entry.ticket : 0, !!loc.kioskQR, (loc.peer && loc.peer.open) ? 1 : 0].join('|');
+  if (key === kioskKey) return; kioskKey = key;
+  const qr = (size) => loc.kioskQR ? `<div class="kq" style="width:${size}px;height:${size}px"><img src="${loc.kioskQR}" alt="QR code to start"></div>`
+                                    : `<div class="note warn">The phone link is starting. If this message stays, staff should check Settings.</div>`;
+  const line = lineN ? `<div class="kline">${lineN} ${lineN===1?'person':'people'} waiting in line</div>` : '';
+  let h = '';
+  if (state==='idle'){
+    h = `<h2 class="khead">Get your free headshot!</h2>${qr(250)}
+      <ol class="ksteps">
+        <li><span>Scan this code with your phone's camera</span></li>
+        <li><span>Accept the privacy notice</span></li>
+        <li><span>Tap <b>Take My Photo</b> on your phone, then look at this camera and smile</span></li>
+      </ol>
+      <p class="kfoot">Your photo appears on this screen and on your phone. Pick a background, add fun props, then save it to your phone.</p>`;
+  } else if (state==='calling'){
+    h = `<div class="know"><span>Calling</span><b>#${pending.entry.ticket}</b></div>
+      <p class="kfoot">Ticket #${pending.entry.ticket}: it's your turn! Tap <b>Start my photo</b> on your phone.</p>${line}
+      <h3 class="ksub">Want a photo? Scan to join the line</h3>${qr(170)}`;
+  } else {
+    h = `<div class="know"><span>Now serving</span><b>${st.ticket ? '#'+st.ticket : 'a guest'}</b></div>
+      <p class="kfoot">Follow along on your phone. Every change shows up here on the big screen.</p>${line}
+      <h3 class="ksub">Want a photo? Scan to join the line</h3>${qr(170)}`;
+  }
+  $('#kioskPanel').innerHTML = h;
+}
+function applyMode(){
+  document.body.classList.toggle('unattended', !REMOTE && !!S.unattended);
+  kioskKey = ''; qbKey = ''; render();
+}
+// In unattended mode the laptop ignores taps and keys, except staff controls (settings gear, PIN, folder permission)
+['click','pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, e => {
+  if (REMOTE || !S.unattended || !e.isTrusted) return;     // only block real taps/keys, never the app's own actions
+  if (e.target.closest && e.target.closest('#btnSettings,#btnFull,#setModal,#pinModal,#permBanner,#btnConnect')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true));
+
+/* Keep the laptop screen awake (no sleep or screensaver) */
+let wakeLock = null;
+async function keepAwake(){
+  if (REMOTE || !('wakeLock' in navigator) || document.visibilityState!=='visible') return;
+  try{ if (!wakeLock || wakeLock.released) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange', keepAwake);
+
+/* Folder permission: Chrome may ask again after a restart. Staff tap the banner once and choose "Allow on every visit". */
+async function checkDirPerm(){
+  if (REMOTE) return;
+  const b = $('#permBanner');
+  if (!loc.dir){ loc.dirOk = false; b.classList.add('hidden'); updateSaveChip(); return; }
+  let ok = false; try{ ok = (await loc.dir.queryPermission({mode:'readwrite'}))==='granted'; }catch(e){}
+  loc.dirOk = ok;
+  b.classList.toggle('hidden', ok);
+  if (!ok) b.innerHTML = `<b>Staff:</b> tap here to allow saving photos to the "${esc(loc.dir.name)}" folder.<br><small>Choose "Allow on every visit". Until then, photos save to Downloads.</small>`;
+  updateSaveChip();
+}
+$('#permBanner').onclick = async () => {
+  if (!loc.dir) return;
+  try{ await loc.dir.requestPermission({mode:'readwrite'}); }catch(e){}
+  checkDirPerm();
+};
+setInterval(() => { if (!REMOTE){ checkDirPerm(); keepAwake(); } }, 30000);
+
 let gridKey = '';
 function renderBgGrid(){
   const avail = st.segOk ? BGS : BGS.filter(b=>b.type==='orig');
@@ -1488,7 +1576,7 @@ function askConsent(onYes, onNo){
 // Laptop "welcome gate": when the station is free for a walk-up guest, the notice is shown right away,
 // so Take My Photo starts the countdown immediately. Phone guests accept on their phone instead.
 function gateNeeded(){
-  return !REMOTE && loc.stream && !loc.walkConsent && !REMOTE_CONNECTED() && !pending && st.screen==='camera' && !st.counting
+  return !REMOTE && !S.unattended && loc.stream && !loc.walkConsent && !REMOTE_CONNECTED() && !pending && st.screen==='camera' && !st.counting
     && $('#setModal').classList.contains('hidden') && $('#pinModal').classList.contains('hidden');
 }
 let gateHold = 0;
@@ -1521,7 +1609,7 @@ document.addEventListener('keydown', e => {
 
 /* ============ Countdown & capture (station) ============ */
 let actx;
-function beep(f=880, d=.12){ if(!S.beep) return; try{ actx = actx || new AudioContext(); const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; g.gain.value=.12; o.connect(g).connect(actx.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime+d); o.stop(actx.currentTime+d+.02);}catch(e){} }
+function beep(f=880, d=.12){ if(!S.beep) return; try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; g.gain.value=.12; o.connect(g).connect(actx.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime+d); o.stop(actx.currentTime+d+.02);}catch(e){} }
 async function shoot(){
   if (st.counting || st.screen!=='camera') return;
   if (!loc.stream){ await startCamera(); if (!loc.stream) return; }
@@ -1871,7 +1959,7 @@ function syncSliders(){
   $('#sl-bw').checked = !!st.params.bw;
 }
 
-/* ============ Saving & email (station does the work, either device drives it) ============ */
+/* ============ Saving (the laptop does the work; either device can drive it) ============ */
 function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('mgoHeadshot',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
 async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
 async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
@@ -1885,9 +1973,8 @@ async function dirReady(interactive){
 function updateSaveChip(){
   const parts = [];
   if (loc.dir) parts.push('Folder: '+loc.dir.name);
-  if (S.gasUrl) parts.push('Google Drive');
   $('#saveChip').textContent = parts.length ? parts.join(' + ') : 'Saves to Downloads';
-  setDot('dotSave', parts.length ? 'ok' : 'warn');
+  setDot('dotSave', loc.dir && !loc.dirOk ? 'warn' : 'ok');
   $('#folderName').textContent = loc.dir ? loc.dir.name : 'No folder chosen';
 }
 const blobToB64 = b => new Promise(r => { const f=new FileReader(); f.onload=()=>r(String(f.result).split(',')[1]); f.readAsDataURL(b); });
@@ -1904,50 +1991,22 @@ function fileName(name){
 async function doSave(name){
   st.save = {stage:'saving'}; sync();
   const fn = fileName(name), blob = await new Promise(r => exportCanvas().toBlob(r, 'image/jpeg', .93));
-  loc.blob = blob; loc.fn = fn; loc.fileId = null; loc.name = name;
+  loc.blob = blob; loc.fn = fn; loc.name = name;
   const r = {folder:false, drive:false, download:false, errors:[]};
   if (loc.dir){
     try{
       // A tap on the laptop can grant folder permission; a phone tap can't, so staff should grant it once at setup.
-      if (await dirReady(!REMOTE_CONNECTED())){
+      if (await dirReady(!REMOTE_CONNECTED() && !S.unattended)){
         const fh = await loc.dir.getFileHandle(fn, {create:true}), w = await fh.createWritable(); await w.write(blob); await w.close(); r.folder = true;
-      } else r.errors.push('Folder permission needed: open Settings on the laptop and choose the folder again');
+      } else r.errors.push('Folder permission needed: tap the banner on the laptop screen and choose "Allow on every visit"');
     }catch(e){ r.errors.push('Folder: '+e.message); }
   }
-  if (S.gasUrl){
-    try{ const j = await gas({image: await blobToB64(blob), filename: fn}); loc.fileId = j.fileId; r.drive = true; }
-    catch(e){ r.errors.push('Google Drive: '+e.message); }
-  }
-  if (!r.folder && !r.drive){
+  if (!r.folder){
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href), 5000); r.download = true;
   }
-  const where = [r.folder && 'the event folder', r.drive && 'Google Drive', r.download && 'the laptop\'s Downloads folder'].filter(Boolean).join(' and ');
-  st.save = {stage:'saved', where, errors:r.errors, canEmail: !!S.gasUrl || !!loc.dir, fn};
-  sync();
-}
-async function sendEmail(email){
-  if ((loc.emailCount||0) >= 3){ st.save = {...st.save, stage:'emailErr', err:'This photo has already been emailed the maximum number of times. Please ask a staff member if you need help.'}; sync(); return; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ st.save = {...st.save, stage:'emailErr', err:'Please check the email address. It should look like name@example.com.'}; sync(); return; }
-  const prev = {...st.save}; st.save = {...prev, stage:'sending'}; sync();
-  let sent = false, queued = false, err = '';
-  if (S.gasUrl){
-    try{ await gas(loc.fileId ? {fileId:loc.fileId, email} : {image: await blobToB64(loc.blob), filename:loc.fn, email}); sent = true; }
-    catch(e){ err = e.message; }
-  }
-  if (!sent && loc.dir){
-    try{
-      if (await dirReady(!REMOTE_CONNECTED())){
-        const fh = await loc.dir.getFileHandle('email-requests.csv', {create:true});
-        let text = await (await fh.getFile()).text(); if (!text) text = 'timestamp,email,name,file\n';
-        const q = v => '"' + String(v||'').replace(/"/g,'""') + '"';
-        text += [q(new Date().toISOString()), q(email), q(loc.name), q(loc.fn)].join(',') + '\n';
-        const w = await fh.createWritable(); await w.write(text); await w.close(); queued = true;
-      }
-    }catch(e){ err = err || e.message; }
-  }
-  if (sent || queued){ loc.emailCount = (loc.emailCount||0) + 1; st.save = {...prev, stage:'sent', email, sent, queued}; }
-  else st.save = {...prev, stage:'emailErr', err:'We couldn\'t send the email right now. Please try again or ask a staff member.' + (err ? ` (${err})` : '')};
+  st.save = {stage:'saved', errors:r.errors, fn};
+  checkDirPerm();
   sync();
 }
 let idleT;
@@ -1960,8 +2019,8 @@ function nextGuest(){ resetStation(); setTimeout(offerTurn, 400); }
 function resetStation(){
   clearInterval(idleT); st.ticket = 0; loc.walkConsent = false; $('#consentModal').classList.add('hidden');
   st.params = {...DEFAULTS}; st.histLen = 0; loc.history = []; st.aiMsg = null; st.bg = 'grayblur'; st.corner='br'; st.lsize='m';
-  st.shape = 'v'; st.timer = S.timer; loc.blob = null; loc.fileId = null; loc.name = ''; loc.fn = ''; Object.assign(st, funDefaults());
-  loc.aiCount = 0; loc.emailCount = 0; $('#aiText').value = ''; currentSid = '';
+  st.shape = 'v'; st.timer = S.timer; loc.blob = null; loc.name = ''; loc.fn = ''; Object.assign(st, funDefaults());
+  loc.aiCount = 0; $('#aiText').value = ''; currentSid = '';
   if (loc.conn){ const c = loc.conn; try{ c.send({t:'bye'}); }catch(e){} loc.conn = null; setTimeout(()=>{ try{c.close();}catch(e){} }, 800); updateLinkChip(); }
   retake();
 }
@@ -1978,9 +2037,9 @@ function renderSave(){
   if (s.stage==='done'){ const n = $('#idleN'); if (n) n.textContent = s.idleN; }
   const key = s.stage + (s.err||'') + (loc.file?'f':'') + (s.stage==='form' ? loc.previewURL.length : '');
   if (key === loc.saveKey) return;
-  const keepName = $('#saveName') ? $('#saveName').value : '', keepEmail = $('#emailIn') ? $('#emailIn').value : '';
+  const keepName = $('#saveName') ? $('#saveName').value : '';
   loc.saveKey = key;
-  const phoneBtn = REMOTE ? `${shareButtons()}<button class="big btn-ghost" id="phoneSave" ${loc.file?'':'disabled'} style="font-size:20px;padding:16px">${loc.file?'Save a copy to my phone':'Preparing your copy…'}</button>` : '';
+  const phoneBtn = REMOTE ? `<button class="big btn-success" id="phoneSave" ${loc.file?'':'disabled'}><svg><use href="#i-save"/></svg>${loc.file?'Save to my phone':'Preparing your copy…'}</button>${shareButtons()}` : '';
   const check = icon => `<div class="success-mark"><svg><use href="#${icon}"/></svg></div>`;
   switch(s.stage){
     case 'form':
@@ -1998,32 +2057,11 @@ function renderSave(){
       $('#doSave').onclick = () => act('save', $('#saveName').value);
       $('#saveName').addEventListener('keydown', e => { if (e.key==='Enter') act('save', $('#saveName').value); });
       break;
-    case 'saved': case 'sending': case 'emailErr':
-      card.innerHTML = `<div class="center">${check('i-check')}<h2>Photo saved!</h2><p>Saved to ${esc(s.where)}.</p></div>
-        ${s.errors && s.errors.length && !REMOTE ? `<div class="status err" style="margin-bottom:14px">Staff note: ${esc(s.errors.join(' · '))}</div>` : ''}
-        ${s.canEmail ? `
-          <label class="lbl" for="emailIn">Want a copy? Enter your email address</label>
-          <input class="field" id="emailIn" type="email" maxlength="120" inputmode="email" autocomplete="${REMOTE?'email':'off'}" enterkeyhint="send" placeholder="name@example.com">
-          <div class="stack">
-            <button class="big btn-primary" id="doEmail" ${s.stage==='sending'?'disabled':''}><svg><use href="#i-mail"/></svg>${s.stage==='sending'?'Sending…':'Email My Photo'}</button>
-            ${phoneBtn}
-            <button class="big btn-ghost" data-a="done" style="font-size:20px;padding:16px">No thanks, I'm done</button>
-          </div>` : `
-          <div class="status info">Email isn't set up on this station yet. Please ask a staff member for your photo.</div>
-          <div class="stack">${phoneBtn}<button class="big btn-primary" data-a="done">Done</button></div>`}
-        ${s.stage==='emailErr' ? `<div class="status err">${esc(s.err)}</div>` : ''}`;
-      if (s.canEmail){
-        $('#emailIn').value = keepEmail;
-        const send = () => act('email', $('#emailIn').value);
-        $('#doEmail').onclick = send;
-        $('#emailIn').addEventListener('keydown', e => { if (e.key==='Enter') send(); });
-      }
-      break;
-    case 'sent':
-      card.innerHTML = `<div class="center">${check('i-mail')}
-        <h2>${s.sent ? 'Sent! Check your inbox' : 'You\'re on the list!'}</h2>
-        <p>${s.sent ? `Your photo is on its way to <b>${esc(s.email)}</b>. It can take a few minutes, so check your spam folder too.` : `We'll email your photo to <b>${esc(s.email)}</b> shortly.`}</p></div>
-        <div class="stack">${phoneBtn}<button class="big btn-primary" data-a="done">Done</button></div>`;
+    case 'saved':
+      card.innerHTML = `<div class="center">${check('i-check')}<h2>Photo saved!</h2>
+          <p>${REMOTE ? 'Save a copy to your phone or share it below.' : S.unattended ? 'Your copy is ready on your phone.' : 'Your photo has been saved.'}</p></div>
+        ${s.errors && s.errors.length && !REMOTE && !S.unattended ? `<div class="status err" style="margin-bottom:14px">Staff note: ${esc(s.errors.join(' · '))}</div>` : ''}
+        <div class="stack">${phoneBtn}<button class="big btn-ghost" data-a="done" style="font-size:20px;padding:16px">I'm done</button></div>`;
       break;
     case 'done':
       card.innerHTML = `<div class="center">${check('i-check')}
@@ -2039,7 +2077,21 @@ function renderSave(){
 /* ============ Phone link (WebRTC via PeerJS) ============ */
 const REMOTE_CONNECTED = () => !!(loc.conn && loc.conn.open);
 let qrURL = '';
-function peerOpts(){ return S.peer ? Object.assign({debug:0}, S.peer) : {debug:0}; }
+/* Connection config. PeerJS's free relay only uses UDP port 3478, which many venue/office Wi-Fi networks and
+   some carriers block. An optional relay account (e.g. Metered Open Relay, free 20 GB/month) adds TURN over
+   ports 80/443 (TCP/TLS), which gets through almost any network. Phones receive it via the QR link. */
+const HASHP = new URLSearchParams(location.hash.slice(1));
+function relayFromLink(){ try{ const t = HASHP.get('t'); return t ? JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/'))) : null; }catch(e){ return null; } }
+function relayCfg(){ return REMOTE ? relayFromLink() : (S.turnUser && S.turnPass ? {h:S.turnHost||'standard.relay.metered.ca', u:S.turnUser, c:S.turnPass} : null); }
+function iceServers(){
+  const list = [{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun.cloudflare.com:3478'},
+                {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'], username:'peerjs', credential:'peerjsp'}];
+  const r = relayCfg();
+  if (r && r.h && r.u && r.c) list.push({urls:[`turn:${r.h}:80`, `turn:${r.h}:80?transport=tcp`, `turn:${r.h}:443`, `turns:${r.h}:443?transport=tcp`], username:r.u, credential:r.c});
+  return list;
+}
+function peerOpts(){ return Object.assign({debug:0, config:{iceServers:iceServers()}}, S.peer || {}); }
+function linkLog(msg){ if (REMOTE) return; loc.linkLog = (loc.linkLog||[]).concat(new Date().toLocaleTimeString()+'  '+msg).slice(-12); const el=$('#linkLog'); if (el) el.textContent = loc.linkLog.join('\n'); }
 function updateLinkChip(){
   if (REMOTE) return;
   const t = $('#linkChip');
@@ -2050,12 +2102,24 @@ function updateLinkChip(){
   else { t.textContent = 'Phone link off'; setDot('dotLink', loc.peer ? 'warn' : 'bad'); }
   render();
 }
-function remoteLink(){ return S.publicUrl ? S.publicUrl.split('#')[0] + '#remote=' + encodeURIComponent(S.code) : ''; }
+const b64u = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
+function contactEmail(){
+  let c = REMOTE ? (() => { try{ return unb64u(HASHP.get('c')||''); }catch(e){ return ''; } })() : S.contact;
+  c = String(c||'').trim(); return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(c) ? c : 'support@mygovernmentonline.org';
+}
+function applyContact(){ $$('.contact-email').forEach(e => e.textContent = contactEmail()); }
+function remoteLink(){
+  if (!S.publicUrl) return '';
+  const r = relayCfg(), t = r ? '&t=' + btoa(JSON.stringify(r)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : '';
+  return S.publicUrl.split('#')[0] + '#remote=' + encodeURIComponent(S.code) + t + '&c=' + b64u(contactEmail());
+}
 function makeQR(text, cell){ const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createDataURL(cell, 4); }
 function renderQR(){
   const link = remoteLink();
   qrURL = (window.qrcode && link && loc.peer && loc.peer.open) ? makeQR(link, 6) : '';
   if (qrURL) $('#qrImg').src = qrURL;
+  loc.kioskQR = qrURL ? makeQR(remoteLink(), 10) : ''; kioskKey = '';
   $('#remoteLink').textContent = link || '(enter the web address above)';
   const big = (window.qrcode && link) ? makeQR(link, 8) : '';
   $('#qrSet').classList.toggle('hidden', !big); if (big) $('#qrSet').src = big;
@@ -2063,22 +2127,47 @@ function renderQR(){
     : !(loc.peer && loc.peer.open) ? 'Phone link is not connected yet (needs internet).' : 'Ready: guests can scan this code.';
   render();
 }
+let peerInit = false, idFailSince = 0;
 async function initStationPeer(){
-  try{ if (!window.Peer) await loadScript(PEER_JS); }catch(e){ updateLinkChip(); return; }
+  if (peerInit) return; peerInit = true;
+  try{ if (!window.Peer) await loadScript(PEER_JS); }catch(e){ peerInit = false; linkLog('Could not load PeerJS (no internet?)'); updateLinkChip(); return; }
   if (loc.peer){ try{ loc.peer.destroy(); }catch(e){} }
-  const peer = new Peer(S.code, peerOpts()); loc.peer = peer;
-  peer.on('open', () => { updateLinkChip(); renderQR(); });
-  peer.on('disconnected', () => { updateLinkChip(); setTimeout(() => { if (loc.peer===peer && !peer.destroyed) try{ peer.reconnect(); }catch(e){} }, 3000); });
+  const peer = new Peer(S.code, peerOpts()); loc.peer = peer; peerInit = false;
+  linkLog('Connecting to the connection service as "' + S.code + '"…');
+  peer.on('open', () => { idFailSince = 0; linkLog('Phone link ready'); updateLinkChip(); renderQR(); });
+  peer.on('disconnected', () => { linkLog('Lost the connection service, reconnecting…'); updateLinkChip(); });
   peer.on('error', e => {
-    console.warn('peer', e.type, e);
-    if (e.type==='unavailable-id') toast('This station code is already in use on another laptop. Change it in Settings.', 5000);
+    console.warn('peer', e.type, e); linkLog('Error: ' + e.type);
+    if (e.type==='unavailable-id'){
+      // Usually the service still remembers this laptop from a moment ago. Keep retrying; warn only if it persists.
+      if (!idFailSince) idFailSince = Date.now();
+      if (Date.now()-idFailSince > 60000) toast('This station code seems to be in use on another laptop. Change it in Settings.', 6000);
+    }
+    // Never destroy the link here: that would drop the current guest and everyone in line.
+    // Existing phone connections are direct and keep working; the keep-alive below re-registers with the service.
     updateLinkChip();
   });
   peer.on('connection', conn => {
+    linkLog('A phone is connecting…');
+    conn.on('open', () => linkLog('Phone connected'));
+    conn.on('error', e => linkLog('Phone connection error: ' + (e && e.type || e)));
     conn.on('data', m => onStationData(conn, m));
     conn.on('close', () => onStationClose(conn));
+    // If the connection never opens (blocked network), note it for staff
+    setTimeout(() => { if (!conn.open) linkLog('A phone could not finish connecting (its network may block it; a relay server fixes this)'); }, 20000);
   });
 }
+// Keep the link alive: reconnect or rebuild if the connection service drops the laptop
+setInterval(() => {
+  if (REMOTE || !window.Peer) return;
+  const p = loc.peer;
+  if (!p || p.destroyed){ initStationPeer(); return; }
+  if (!p.disconnected) return;
+  // Only rebuild from scratch if nobody is connected; otherwise keep re-registering so guests stay connected
+  const anyoneConnected = REMOTE_CONNECTED() || queue.some(e => e.conn && e.conn.open) || (pending && pending.entry.conn && pending.entry.conn.open);
+  try{ p.reconnect(); }catch(e){ if (!anyoneConnected){ try{ p.destroy(); }catch(_){} } }
+}, 7000);
+
 /* ============ The line (queue) ============
    Everyone who scans gets a ticket. One guest controls the station at a time; everyone else sees how
    many people are ahead of them. When it's your turn your phone buzzes and you have 60 s to tap Start. */
@@ -2103,8 +2192,9 @@ function activate(entry){
 function offerTurn(){
   if (REMOTE || pending || REMOTE_CONNECTED()) return;
   if (!stationFree()) return;
-  let entry; while ((entry = queue.shift()) && !(entry.conn && entry.conn.open)) {}
-  if (!entry){ sendQueue(); return; }
+  const idx = queue.findIndex(e => e.conn && e.conn.open);   // skip anyone briefly disconnected (they keep their place)
+  if (idx < 0){ sendQueue(); return; }
+  const entry = queue.splice(idx, 1)[0];
   pending = {entry, until: Date.now()+TURN_MS, timer: setTimeout(() => {
     if (pending && pending.entry===entry){ safeSend(entry.conn, {t:'missed'}); setTimeout(()=>{ try{entry.conn.close();}catch(e){} }, 800); pending = null; offerTurn(); sendQueue(); }
   }, TURN_MS)};
@@ -2119,11 +2209,18 @@ function onStationClose(conn){
     if (queue.length) graceT = setTimeout(() => { if (!loc.conn && currentSid===sid) nextGuest(); }, GRACE_MS);
     return;
   }
-  const i = queue.findIndex(e => e.conn===conn);
-  if (i >= 0){ queue.splice(i,1); sendQueue(); }
+  const e = queue.find(x => x.conn===conn);
+  if (e){ e.goneAt = Date.now(); sendQueue(); }     // keep their spot for a bit in case they reconnect
 }
 // The station keeps the line moving if it ever stalls (e.g. a laptop guest finished without tapping Next)
-setInterval(() => { if (!REMOTE && queue.length && !pending) offerTurn(); }, 3000);
+setInterval(() => {
+  if (REMOTE) return;
+  // Drop people who've been disconnected for more than 90 seconds
+  const before = queue.length;
+  for (let i = queue.length-1; i >= 0; i--){ const e = queue[i]; if (e.goneAt && !(e.conn && e.conn.open) && Date.now()-e.goneAt > 90000) queue.splice(i,1); }
+  if (queue.length !== before) sendQueue();
+  if (queue.length && !pending) offerTurn();
+}, 3000);
 
 function onStationData(conn, m){
   if (!m || typeof m!=='object') return;
@@ -2135,7 +2232,7 @@ function onStationData(conn, m){
       loc.conn = conn; clearTimeout(graceT); updateLinkChip(); sendFull(); return;
     }
     const waiting = queue.find(e => e.sid===sid && sid);
-    if (waiting){ waiting.conn = conn; sendQueue(); return; }      // keeps their place in line
+    if (waiting){ waiting.conn = conn; delete waiting.goneAt; sendQueue(); return; }      // keeps their place in line
     if (pending && sid && pending.entry.sid===sid){ pending.entry.conn = conn; safeSend(conn, {t:'turn', ticket:pending.entry.ticket, secs:Math.max(5,Math.round((pending.until-Date.now())/1000))}); return; }
     if (queue.length >= MAX_LINE){ safeSend(conn, {t:'busy'}); setTimeout(()=>{ try{conn.close();}catch(e){} }, 800); return; }
     const entry = {conn, sid, ticket: ++ticketNo};
@@ -2193,7 +2290,7 @@ function showOverlay(kind, d){
     busy: `${logoImg}<h2>The line is full right now</h2><p>Lots of people are waiting! Please try scanning again in a few minutes.</p>${again}`,
     queue: d && `${logoImg}<div class="ticket">Ticket #${d.ticket}</div>
       <div class="ahead"><span>${d.ahead}</span>${d.ahead===1?'person':'people'} ahead of you</div>
-      <p>${d.ahead===1 ? 'You\'re next! Head toward the camera.' : `About ${d.mins} minutes. Keep this page open, and your phone will buzz when it's your turn.`}</p>
+      <p>${d.ahead===1 ? 'You\'re next! Head toward the camera.' : `About ${d.mins} minutes. Keep this page open with your screen on. We'll alert you when it's your turn.`}</p>
       <button class="big ghost-w" id="leaveLine">Leave the line</button>`,
     turn: d && `${logoImg}<div class="ticket">Ticket #${d.ticket}</div><h2>It's your turn!</h2>
       <p>Step up to the camera and tap Start. The next person will be called in <b id="turnSecs">${d.secs}</b> seconds.</p>
@@ -2204,10 +2301,14 @@ function showOverlay(kind, d){
     left: `${logoImg}<h2>You've left the line</h2><p>Changed your mind? You can join again any time.</p><button class="big" onclick="location.reload()">Rejoin the line</button>`,
     lost: `${logoImg}<h2>Connection lost</h2><p>We lost the connection to the photo station. Make sure you have signal or Wi-Fi, then reconnect.</p><button class="big" id="reconn">Reconnect</button>`,
     ended: `${logoImg}<h2>Thanks for stopping by!</h2><p>Your session has ended. To take another photo, scan the QR code at the station again.</p>${loc.file?`<div class="stack ov-stack">${shareButtons()}<button class="big" id="ovSave">Save my photo to this phone</button></div>`:''}`,
-    error: `${logoImg}<h2>Can't reach the photo station</h2><p>Check your internet connection. If it keeps happening, ask a staff member for help.</p>${again}`
+    error: `${logoImg}<h2>Can't reach the photo station</h2><p>We couldn't reach the connection service. Check that your phone has internet, then try again.</p>${again}<p class="ecode">Code: service</p>`,
+    unsupported: `${logoImg}<h2>Please open this page in your phone's browser</h2><p>This app or browser can't connect to the photo station. Open the page in <b>Safari</b> (iPhone) or <b>Chrome</b> (Android), or scan the QR code with your phone's camera app.</p><button class="big" id="copyPage">Copy page link</button><p class="ecode">Code: browser-unsupported</p>`,
+    offline: `${logoImg}<h2>The photo station is offline</h2><p>The booth laptop isn't connected right now. Please try again in a minute.</p>${again}<p class="ecode">Code: station-offline</p>`,
+    blocked: `${logoImg}<h2>Your network is blocking the connection</h2><p>Try switching networks: <b>turn Wi-Fi off to use mobile data</b> (or join a different Wi-Fi), then tap Try again.</p>${again}<p class="ecode">Code: network-blocked</p>`
   }[kind];
   b.innerHTML = html; o.classList.remove('hidden');
-  const rc = $('#reconn'); if (rc) rc.onclick = () => connectRemote();
+  const rc = $('#reconn'); if (rc) rc.onclick = () => connectRemote(false);
+  const cp = $('#copyPage'); if (cp) cp.onclick = () => { copyText(location.href); cp.textContent = 'Link copied. Paste it into Safari or Chrome'; };
   const lv = $('#leaveLine'); if (lv) lv.onclick = () => { leaving = true; try{ loc.conn.send({t:'leave'}); }catch(e){} showOverlay('left'); };
   const sb = $('#startTurn'); if (sb) sb.onclick = () => { try{ loc.conn.send({t:'start'}); }catch(e){} sb.disabled = true; sb.textContent = 'Starting…'; };
   if (kind==='turn'){ let n = d.secs; clearInterval(turnT); turnT = setInterval(() => { n = Math.max(0, n-1); const el = $('#turnSecs'); if (el) el.textContent = n; }, 1000); }
@@ -2215,19 +2316,48 @@ function showOverlay(kind, d){
   wireShare();
 }
 let leaving = false;
-async function connectRemote(){
+document.addEventListener('visibilitychange', () => {
+  if (!REMOTE || document.visibilityState!=='visible' || leaving || loc.ended) return;
+  let ok = false; try{ ok = sessionStorage.getItem('mgoConsent')===CONSENT_VERSION; }catch(e){}
+  if (ok && !(loc.conn && loc.conn.open)) connectRemote(false);
+});
+let connTry = 0, connFailT = null;
+async function connectRemote(isRetry){
+  if (!isRetry) connTry = 0;
+  connTry++;
   showOverlay('connecting');
-  try{ if (!window.Peer) await loadScript(PEER_JS); }catch(e){ showOverlay('error'); return; }
+  if (connTry > 1){ const p = $('#overlayBody p'); if (p) p.textContent = `Still trying… (attempt ${connTry} of 3)`; }
+  const fail = (why) => {
+    clearTimeout(connFailT);
+    if (loc.ended || leaving) return;
+    if (connTry < 3){ setTimeout(() => connectRemote(true), 1500); return; }
+    showOverlay(why==='offline' ? 'offline' : why==='blocked' ? 'blocked' : 'error');
+  };
+  // A few in-app browsers and very old phones can't make the direct connection the phone link needs
+  if (!(window.RTCPeerConnection || window.webkitRTCPeerConnection)){ showOverlay('unsupported'); return; }
+  try{ if (!window.Peer) await loadScript(PEER_JS); }catch(e){ return fail('error'); }
   try{ loc.sid = sessionStorage.getItem('mgoSid') || rand(10); sessionStorage.setItem('mgoSid', loc.sid); }catch(e){ loc.sid = loc.sid || rand(10); }
-  if (!loc.peer || loc.peer.destroyed){
-    loc.peer = new Peer(peerOpts());
-    loc.peer.on('error', e => { console.warn(e); if (e.type==='peer-unavailable' || e.type==='network' || e.type==='server-error' || e.type==='socket-error') showOverlay('error'); });
-    await new Promise(r => loc.peer.open ? r() : loc.peer.once('open', r));
-  } else if (loc.peer.disconnected) { try{ loc.peer.reconnect(); }catch(e){} }
-  const conn = loc.peer.connect(REMOTE, {reliable:true});
-  loc.conn = conn; let ended = false;
-  const timer = setTimeout(() => { if (!conn.open) showOverlay('error'); }, 15000);
-  conn.on('open', () => { clearTimeout(timer); conn.send({t:'hello', sid:loc.sid, consent:CONSENT_VERSION}); });
+  // Fresh connection-service session for each attempt
+  if (loc.peer){ try{ loc.peer.destroy(); }catch(e){} }
+  const peer = new Peer(peerOpts()); loc.peer = peer;
+  let why = 'error';
+  peer.on('error', e => {
+    console.warn('peer', e.type, e);
+    why = e.type==='peer-unavailable' ? 'offline' : e.type==='webrtc' ? 'blocked' : 'error';
+    if (['peer-unavailable','network','server-error','socket-error','socket-closed','webrtc','browser-incompatible'].includes(e.type) && !(loc.conn && loc.conn.open)) fail(why);
+  });
+  const opened = await new Promise(r => { if (peer.open) return r(true); peer.once('open', () => r(true)); setTimeout(() => r(false), 12000); });
+  if (!opened) return fail('error');
+  const conn = peer.connect(REMOTE, {reliable:true});
+  loc.conn = conn; loc.ended = false;
+  clearTimeout(connFailT);
+  connFailT = setTimeout(() => {           // reached the service but couldn't open a link to the laptop
+    if (!conn.open){ try{ conn.close(); }catch(e){} fail(why==='offline' ? 'offline' : 'blocked'); }
+  }, 20000);
+  let wasOpen = false;
+  conn.on('open', () => { wasOpen = true; $('#remoteChipTxt').textContent = 'Connected'; $('#dotRemote').className = 'dot ok'; clearTimeout(connFailT); connTry = 0; conn.send({t:'hello', sid:loc.sid, consent:CONSENT_VERSION}); });
+  conn.on('error', e => console.warn('conn', e));
+  let ended = false;
   conn.on('data', m => {
     if (!m || typeof m!=='object') return;
     switch(m.t){
@@ -2242,19 +2372,21 @@ async function connectRemote(){
       case 'live': loc.live = m.img; if (st.screen==='camera') render(); break;
       case 'tool': loc.tool = m.v; render(); break;
       case 'file': loc.file = {name:m.name, blob:new Blob([m.buf], {type:'image/jpeg'})}; loc.saveKey=''; render(); break;
-      case 'busy': ended = true; showOverlay('busy'); break;
+      case 'busy': ended = loc.ended = true; showOverlay('busy'); break;
       case 'queue': showOverlay('queue', {ahead:+m.ahead||1, ticket:+m.ticket||0, mins:+m.mins||2}); break;
       case 'turn':
+        try{ document.title = "It's your turn! · MGO Headshots"; }catch(e){}
         showOverlay('turn', {ticket:+m.ticket||0, secs:+m.secs||60});
         try{ navigator.vibrate && navigator.vibrate([300,150,300,150,300]); }catch(e){}
-        try{ const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime+.3); }catch(e){}
+        try{ const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime+.3); }catch(e){}
         break;
-      case 'missed': ended = true; showOverlay('missed'); break;
-      case 'needConsent': ended = true; try{ sessionStorage.removeItem('mgoConsent'); }catch(e){} showOverlay('reconsent'); break;
-      case 'bye':  ended = true; showOverlay('ended'); break;
+      case 'missed': ended = loc.ended = true; showOverlay('missed'); break;
+      case 'needConsent': ended = loc.ended = true; try{ sessionStorage.removeItem('mgoConsent'); }catch(e){} showOverlay('reconsent'); break;
+      case 'bye':  ended = loc.ended = true; showOverlay('ended'); break;
     }
   });
-  conn.on('close', () => { if (!ended && !leaving) showOverlay('lost'); });
+  // Lost an established link (not a failed first attempt, which the retry logic above handles)
+  conn.on('close', () => { $('#remoteChipTxt').textContent = 'Not connected'; $('#dotRemote').className = 'dot bad'; if (wasOpen && !ended && !leaving && !loc.ended && loc.conn===conn) showOverlay('lost'); });
 }
 /* ============ Share to Facebook / LinkedIn (guest's phone only) ============
    Facebook and LinkedIn don't let websites pre-fill post text or tag pages. So we copy a ready-made caption
@@ -2306,7 +2438,7 @@ function openShare(net){
   $('#copyAgain').onclick = () => { copyText(SHARE.caption); $('#shareMsg').innerHTML = '<div class="status ok">Caption copied.</div>'; };
   $('#shareClose').onclick = () => $('#shareModal').classList.add('hidden');
   $('#shareGo').onclick = async () => {
-    if (!canFiles){ savePhoneCopy(); return; }
+    if (!canFiles){ showPhotoViewer(); return; }
     try{ await navigator.share({files:[f], text: SHARE.caption, title: 'My MGO headshot'}); }
     catch(e){ if (e.name!=='AbortError') { $('#shareMsg').innerHTML = '<div class="status info">Your phone couldn\'t open the share menu. Tap "Back", save the photo, then post it from the app.</div>'; } }
   };
@@ -2314,14 +2446,22 @@ function openShare(net){
 
 async function savePhoneCopy(){
   const f = loc.file; if (!f) return;
-  const file = new File([f.blob], f.name, {type:'image/jpeg'});
-  try{
-    if (navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'My MGO headshot'}); return; }
-  }catch(e){ if (e.name==='AbortError') return; }
-  const url = URL.createObjectURL(f.blob), a = document.createElement('a');
-  a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  const file = photoFile();
+  // Best experience: the phone's own share menu ("Save Image" / "Save to Photos")
+  try{ if (navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'My MGO headshot'}); return; } }
+  catch(e){ if (e.name==='AbortError') return; }
+  // Works in every browser: show the photo with a download button and press-and-hold instructions
+  showPhotoViewer();
 }
+let viewURL = '';
+function showPhotoViewer(){
+  const f = loc.file; if (!f) return;
+  if (viewURL) URL.revokeObjectURL(viewURL);
+  viewURL = URL.createObjectURL(f.blob);
+  $('#viewImg').src = viewURL; $('#viewDl').href = viewURL; $('#viewDl').setAttribute('download', f.name);
+  $('#viewModal').classList.remove('hidden');
+}
+$('#viewClose').onclick = () => $('#viewModal').classList.add('hidden');
 
 /* ============ Settings (station) ============ */
 $('#gasPre').textContent = $('#gasCode').textContent.trim();
@@ -2335,6 +2475,10 @@ function openSettings(){
   $('#setAiMode').value = S.aiMode || (S.apiKey ? 'direct' : 'gas'); aiModeUi();
   $('#setPrefix').value = S.prefix; $('#setIdle').value = String(S.idle); $('#gasTest').textContent = '';
   $('#setPublicUrl').value = S.publicUrl; $('#setCode').value = S.code;
+  $('#setUnattended').checked = !!S.unattended; $('#setContact').value = S.contact||'';
+  $('#setTurnUser').value = S.turnUser||''; $('#setTurnHost').value = S.turnHost||''; $('#setTurnPass').value = '';
+  $('#setTurnPass').placeholder = S.turnPass ? 'Saved (leave blank to keep)' : '';
+  $('#linkLog').textContent = (loc.linkLog||[]).join('\n') || 'No activity yet.';
   fillCameraList(); updateSaveChip(); renderQR(); $('#setModal').classList.remove('hidden');
   clearTimeout(setTimer); setTimer = setTimeout(() => { if (!$('#setModal').classList.contains('hidden')) $('#setClose').click(); }, 5*60*1000);
 }
@@ -2386,9 +2530,17 @@ $('#setClose').onclick = async () => {
   S.prefix = $('#setPrefix').value.trim() || 'MGO-Nationals'; S.idle = +$('#setIdle').value;
   S.publicUrl = $('#setPublicUrl').value.trim();
   S.code = ($('#setCode').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-') || S.code);
+  const prevRelay = JSON.stringify(relayCfg()) + contactEmail();
+  S.unattended = $('#setUnattended').checked; S.contact = $('#setContact').value.trim();
+  S.turnUser = $('#setTurnUser').value.trim(); S.turnHost = $('#setTurnHost').value.trim();
+  if ($('#setTurnPass').value.trim()) S.turnPass = $('#setTurnPass').value.trim();
+  if (!S.turnUser) S.turnPass = '';
+  const relayChanged = (JSON.stringify(relayCfg()) + contactEmail()) !== prevRelay;
+  applyContact(); applyMode();
   persist(); updateSaveChip(); $('#setModal').classList.add('hidden');
   if (S.camId !== prevCam) await startCamera();
-  if (S.code !== prevCode) initStationPeer();
+  if (S.code !== prevCode || relayChanged){ if (loc.peer) try{ loc.peer.destroy(); }catch(e){} initStationPeer(); }
+  if (relayChanged) toast('Saved. Re-download and re-print the QR code.', 5000);
   renderQR(); sync();
 };
 $('#copyLink').onclick = async () => { try{ await navigator.clipboard.writeText(remoteLink()); toast('Link copied'); }catch(e){ toast('Select the link and copy it'); } };
@@ -2404,9 +2556,9 @@ $('#dlQr').onclick = () => {
 };
 $('#pickFolder').onclick = async () => {
   if (!window.showDirectoryPicker){ toast('This browser can\'t pick folders. Please use Google Chrome or Microsoft Edge.', 4000); return; }
-  try{ loc.dir = await window.showDirectoryPicker({mode:'readwrite', id:'mgo-headshots'}); await idbSet('dir', loc.dir); updateSaveChip(); toast('Photos will save to "'+loc.dir.name+'"'); }catch(e){}
+  try{ loc.dir = await window.showDirectoryPicker({mode:'readwrite', id:'mgo-headshots'}); await idbSet('dir', loc.dir); checkDirPerm(); toast('Photos will save to "'+loc.dir.name+'"'); }catch(e){}
 };
-$('#clearFolder').onclick = async () => { loc.dir = null; try{ await idbSet('dir', null); }catch(e){} updateSaveChip(); };
+$('#clearFolder').onclick = async () => { loc.dir = null; try{ await idbSet('dir', null); }catch(e){} checkDirPerm(); };
 $('#showGas').onclick = () => $('#gasPre').classList.toggle('hidden');
 $('#copyGas').onclick = async () => { try{ await navigator.clipboard.writeText($('#gasPre').textContent); toast('Apps Script code copied'); }catch(e){ $('#gasPre').classList.remove('hidden'); toast('Select the code and copy it'); } };
 $('#testGas').onclick = async () => {
@@ -2435,7 +2587,7 @@ setInterval(() => {
 
 /* ============ Boot ============ */
 (async function boot(){
-  $('#aidenHero').src = AIDEN_SRC;
+  $('#aidenHero').src = AIDEN_SRC; applyContact(); applyMode();
   logoReady.then(() => { buildPropGrids(); render(); });
   render();
   if (REMOTE){
@@ -2445,7 +2597,7 @@ setInterval(() => {
     return;
   }
   try{ loc.dir = (await idbGet('dir')) || null; }catch(e){}
-  updateSaveChip(); updateLinkChip();
+  checkDirPerm(); updateLinkChip(); keepAwake();
   await startCamera();
   loadSegmenter();
   loadScript(QR_JS).then(renderQR).catch(()=>{});
