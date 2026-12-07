@@ -714,7 +714,8 @@ body.unattended .panel{background:var(--blue6)}
     <div class="set-sec">
       <h3>Shared folder on this laptop</h3>
       <p>Choose where photos are saved on this laptop. If you don't choose a folder, photos go to the laptop's <b>Downloads</b> folder. When Chrome asks for permission, choose <b>Allow on every visit</b> so it keeps working after a restart.</p>
-      <div class="row" style="align-items:center"><div id="folderName" style="font-weight:700;color:var(--gray1)">No folder chosen</div>
+      <div class="note warn hidden" id="safariFolder">This browser can't pick a folder from here. In Safari, choose the photo folder in <b>Safari → Settings → General → File download location</b>, and set <b>Safari → Settings → Websites → Downloads</b> to <b>Allow</b> for this site.</div>
+      <div class="row" style="align-items:center" id="folderRow"><div id="folderName" style="font-weight:700;color:var(--gray1)">No folder chosen</div>
         <button class="sbtn fill" id="pickFolder" style="flex:none">Choose folder…</button>
         <button class="sbtn" id="clearFolder" style="flex:none">Clear</button></div>
     </div>
@@ -1659,6 +1660,44 @@ function loadSegmenter(){
   })();
   return segLoading;
 }
+/* ============ Canvas effects that also work in Safari ============
+   Safari (desktop and iPhone) doesn't support canvas filters by default, so when the browser lacks them we
+   blur by smooth down/up-scaling and adjust colors pixel by pixel. Chrome and Edge use the native filters. */
+const CANVAS_FILTER = (() => { try{ const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.filter = 'blur(2px)'; return x.filter === 'blur(2px)'; }catch(e){ return false; } })();
+// Draw src (sx,sy,sw,sh) blurred by radius r into ctx at (dx,dy,dw,dh)
+function blurDraw(ctx, src, sx, sy, sw, sh, dx, dy, dw, dh, r, gray){
+  if (CANVAS_FILTER){
+    ctx.filter = `blur(${r}px)${gray ? ' grayscale(1)' : ''}`; ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh); ctx.filter = 'none'; return;
+  }
+  const scale = Math.max(1, r / 2);
+  const tw = Math.max(2, Math.round(dw / scale)), th = Math.max(2, Math.round(dh / scale));
+  // shrink in halving steps for a smooth (not blocky) result
+  let cur = src, cx = sx, cy = sy, cw = sw, ch = sh;
+  while (cw / 2 > tw && ch / 2 > th){
+    const t = mk(cw / 2, ch / 2), tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high';
+    tx.drawImage(cur, cx, cy, cw, ch, 0, 0, t.width, t.height); cur = t; cx = cy = 0; cw = t.width; ch = t.height;
+  }
+  const small = mk(tw, th), sx2 = small.getContext('2d', {willReadFrequently: !!gray}); sx2.imageSmoothingQuality = 'high';
+  sx2.drawImage(cur, cx, cy, cw, ch, 0, 0, tw, th);
+  if (gray) adjustPixels(small, {brightness:1, contrast:1, saturation:1, bw:true});
+  // grow back in two steps to soften the edges
+  const mid = mk(tw * 2, th * 2), mx = mid.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(small, 0, 0, mid.width, mid.height);
+  ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(mid, dx, dy, dw, dh); ctx.restore();
+}
+// brightness → contrast → saturation → black & white, matching the CSS filter order
+function adjustPixels(c, p){
+  const x = c.getContext('2d', {willReadFrequently:true}), im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+  const b = p.brightness, k = p.contrast, s = p.saturation, bw = !!p.bw;
+  for (let i = 0; i < d.length; i += 4){
+    let r = d[i]*b, g = d[i+1]*b, bl = d[i+2]*b;
+    r = (r-127.5)*k+127.5; g = (g-127.5)*k+127.5; bl = (bl-127.5)*k+127.5;
+    const l = .2126*r + .7152*g + .0722*bl;
+    if (bw){ r = g = bl = l; } else if (s !== 1){ r = l+(r-l)*s; g = l+(g-l)*s; bl = l+(bl-l)*s; }
+    d[i] = r; d[i+1] = g; d[i+2] = bl;
+  }
+  x.putImageData(im, 0, 0);
+}
+
 async function buildMask(){
   if (!segmenter) await loadSegmenter();
   if (!segmenter) return null;
@@ -1680,8 +1719,9 @@ async function buildMask(){
   for (let i=0;i<a.length;i++){ let s = clamp((a[i]-.3)/.4, 0, 1); s = s*s*(3-2*s); id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=255; id.data[i*4+3]=s*255; }
   sx.putImageData(id,0,0);
   const full = mk(raw.width, raw.height), fx = full.getContext('2d');
-  fx.imageSmoothingQuality='high'; fx.filter = `blur(${Math.max(1, raw.width/900)}px)`;
-  fx.drawImage(small, 0, 0, raw.width, raw.height);
+  fx.imageSmoothingQuality='high';
+  if (CANVAS_FILTER){ fx.filter = `blur(${Math.max(1, raw.width/900)}px)`; fx.drawImage(small, 0, 0, raw.width, raw.height); fx.filter = 'none'; }
+  else fx.drawImage(small, 0, 0, raw.width, raw.height);   // upscaling the small mask already gives a soft edge
   return full;
 }
 function detectFaces(){
@@ -1719,8 +1759,11 @@ async function processCapture(){
 function buildAdj(){
   const raw = loc.raw, p = st.params;
   const c = mk(raw.width, raw.height), x = c.getContext('2d', {willReadFrequently:true});
-  x.filter = `brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturation}) grayscale(${p.bw?1:0})`;
-  x.drawImage(raw,0,0); x.filter='none';
+  const needsAdj = p.brightness!==1 || p.contrast!==1 || p.saturation!==1 || p.bw;
+  if (CANVAS_FILTER){
+    x.filter = `brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturation}) grayscale(${p.bw?1:0})`;
+    x.drawImage(raw,0,0); x.filter='none';
+  } else { x.drawImage(raw,0,0); if (needsAdj) adjustPixels(c, p); }
   if (p.warmth){
     x.globalCompositeOperation='soft-light'; x.globalAlpha = Math.min(1, Math.abs(p.warmth)*.45);
     x.fillStyle = p.warmth>0 ? 'rgb(255,146,40)' : 'rgb(40,130,255)'; x.fillRect(0,0,c.width,c.height);
@@ -1728,13 +1771,13 @@ function buildAdj(){
   }
   if (p.soften > 0){
     const b = mk(c.width,c.height), bx=b.getContext('2d');
-    bx.filter = `blur(${Math.max(2, c.width/420)}px)`; bx.drawImage(c,0,0);
+    blurDraw(bx, c, 0, 0, c.width, c.height, 0, 0, c.width, c.height, Math.max(2, c.width/420));
     x.globalCompositeOperation='lighten'; x.globalAlpha = p.soften*.6; x.drawImage(b,0,0);
     x.globalCompositeOperation='source-over'; x.globalAlpha=1;
   }
   if (p.sharpen > 0){
     const b = mk(c.width,c.height), bx=b.getContext('2d', {willReadFrequently:true});
-    bx.filter = `blur(${Math.max(1, c.width/1100)}px)`; bx.drawImage(c,0,0);
+    blurDraw(bx, c, 0, 0, c.width, c.height, 0, 0, c.width, c.height, Math.max(1, c.width/1100));
     const o = x.getImageData(0,0,c.width,c.height), bl = bx.getImageData(0,0,c.width,c.height), d=o.data, e=bl.data, k=p.sharpen*1.4;
     for (let i=0;i<d.length;i+=4){ d[i]+=k*(d[i]-e[i]); d[i+1]+=k*(d[i+1]-e[i+1]); d[i+2]+=k*(d[i+2]-e[i+2]); }
     x.putImageData(o,0,0);
@@ -1752,8 +1795,7 @@ function compose(bgId, outW, withLogo=true){
   else {
     if (B.type==='blur'){
       x.drawImage(src, r.x,r.y,r.w,r.h, 0,0,W,H);
-      x.filter = `blur(${W*B.blur}px)${B.gray?' grayscale(1)':''}`;
-      const pad = W*.08; x.drawImage(src, r.x,r.y,r.w,r.h, -pad,-pad,W+pad*2,H+pad*2); x.filter='none';
+      const pad = W*.08; blurDraw(x, src, r.x,r.y,r.w,r.h, -pad,-pad,W+pad*2,H+pad*2, W*B.blur, B.gray);
       if (B.tint){ x.globalAlpha=B.alpha; x.fillStyle=B.tint; x.fillRect(0,0,W,H); x.globalAlpha=1; }
     } else drawBg(x,W,H,B);
     const p = mk(W,H), px = p.getContext('2d'); px.imageSmoothingQuality='high';
@@ -2479,6 +2521,8 @@ function openSettings(){
   $('#setTurnUser').value = S.turnUser||''; $('#setTurnHost').value = S.turnHost||''; $('#setTurnPass').value = '';
   $('#setTurnPass').placeholder = S.turnPass ? 'Saved (leave blank to keep)' : '';
   $('#linkLog').textContent = (loc.linkLog||[]).join('\n') || 'No activity yet.';
+  const canPick = !!window.showDirectoryPicker;
+  $('#safariFolder').classList.toggle('hidden', canPick); $('#folderRow').classList.toggle('hidden', !canPick);
   fillCameraList(); updateSaveChip(); renderQR(); $('#setModal').classList.remove('hidden');
   clearTimeout(setTimer); setTimer = setTimeout(() => { if (!$('#setModal').classList.contains('hidden')) $('#setClose').click(); }, 5*60*1000);
 }
